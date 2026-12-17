@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Divutiwri — Learn Without Limits</title>
+<style>
+:root{--bg:#0b1020;--panel:#151d32;--panel2:#1b2741;--text:#eef3ff;--muted:#aab7d2;--accent:#70a5ff;--line:#2b3855}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(135deg,#0b1020,#111b32);color:var(--text);font:16px/1.55 system-ui,Arial,sans-serif}
+header{padding:26px 18px;text-align:center;background:#111a2d;border-bottom:1px solid var(--line)}
+h1{margin:0;font-size:clamp(28px,5vw,42px)}header p{margin:6px 0 0;color:var(--muted)}
+main{max-width:1050px;margin:24px auto;padding:0 16px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;margin:16px 0;box-shadow:0 12px 30px #0003}
+h2{margin:0 0 12px;font-size:22px}.muted{color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+input,select,button{font:inherit;border-radius:10px;padding:11px 12px}input,select{width:100%;background:#0e1729;color:var(--text);border:1px solid var(--line);margin:5px 0 12px}
+button{border:0;background:var(--accent);color:#071326;font-weight:700;cursor:pointer}button.secondary{background:#293957;color:var(--text)}button:disabled{opacity:.5;cursor:not-allowed}
+label{display:block;color:var(--muted);font-size:14px}.hidden{display:none!important}.status{padding:10px 12px;background:#0e1729;border-radius:10px;color:var(--muted);margin-top:10px;white-space:pre-wrap}
+.video{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:14px}.video h3{margin:0 0 4px}.video video{width:100%;max-height:420px;margin-top:10px;border-radius:8px;background:#000}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row button{margin-top:5px}
+footer{text-align:center;padding:26px;color:var(--muted);font-size:13px}
+</style>
+</head>
+<body>
+<header><h1>Divutiwri</h1><p>Learn Without Limits · Made with care by Divyansh</p></header>
+<main>
+<section class="panel">
+<h2>Class 11 · Science (PCM)</h2>
+<p class="muted">Physics, Chemistry और Mathematics के वीडियो यहाँ विषय और अध्याय के अनुसार मिलेंगे।</p>
+<div class="grid">
+<div class="video"><h3>Physics</h3><p class="muted">भौतिक विज्ञान के अध्यायवार वीडियो</p></div>
+<div class="video"><h3>Chemistry</h3><p class="muted">रसायन विज्ञान के अध्यायवार वीडियो</p></div>
+<div class="video"><h3>Mathematics</h3><p class="muted">गणित के अध्यायवार वीडियो</p></div>
+</div>
+</section>
+
+<section class="panel">
+<h2>Student Video Library</h2>
+<div class="grid">
+<div><label for="filterSubject">Subject</label><select id="filterSubject"><option value="">All subjects</option><option>Physics</option><option>Chemistry</option><option>Mathematics</option></select></div>
+<div><label for="filterChapter">Chapter contains</label><input id="filterChapter" placeholder="जैसे Units and Measurements"></div>
+</div>
+<div class="row"><button id="loadVideos">Refresh videos</button><span id="libraryStatus" class="muted">वीडियो लोड करने के लिए Refresh दबाएँ।</span></div>
+<div id="videoList" class="grid" style="margin-top:16px"></div>
+</section>
+
+<section class="panel">
+<h2>Admin Panel</h2>
+<p class="muted">केवल अधिकृत admin account से लॉगिन करके वीडियो अपलोड करें।</p>
+<div id="loginArea">
+<div class="grid">
+<div><label for="adminEmail">Admin email</label><input id="adminEmail" type="email" autocomplete="username" placeholder="admin email"></div>
+<div><label for="adminPassword">Password</label><input id="adminPassword" type="password" autocomplete="current-password" placeholder="Password"></div>
+</div>
+<button id="loginBtn">Admin Login</button>
+</div>
+<div id="adminArea" class="hidden">
+<p id="signedIn" class="muted"></p>
+<div class="grid">
+<div><label for="subject">Subject</label><select id="subject"><option>Physics</option><option>Chemistry</option><option>Mathematics</option></select></div>
+<div><label for="chapter">Chapter</label><input id="chapter" placeholder="Chapter name" required></div>
+</div>
+<label for="videoTitle">Video title</label><input id="videoTitle" placeholder="Video title" required>
+<label for="videoFile">Choose video (MP4/WebM, max size as per your Storage limit)</label><input id="videoFile" type="file" accept="video/mp4,video/webm">
+<div class="row"><button id="uploadBtn">Upload for all students</button><button id="logoutBtn" class="secondary">Logout</button></div>
+</div>
+<div id="adminStatus" class="status" role="status">पहले Supabase URL और Publishable Key सेट करें।</div>
+</section>
+</main>
+<footer>Divutiwri · Learn Without Limits</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+/* SETUP: Replace these two placeholders with your own Supabase Project URL and Publishable key. */
+const SUPABASE_URL = "https://madsndkxyxysgpblamxp.supabase.co/rest/v1/";
+const SUPABASE_ANON_KEY = "sb_publishable_xVoOYurotn6eYsI7BqeDSQ_YGQPEGfB";
+const BUCKET = "class-videos";
+
+const $ = (id) => document.getElementById(id);
+let supabase = null;
+const configured = !SUPABASE_URL.includes("PASTE_") && !SUPABASE_ANON_KEY.includes("PASTE_");
+if (window.supabase && configured) {
+  supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+} else {
+  $("adminStatus").textContent = "सेटअप बाकी है: इस फाइल में SUPABASE_URL और SUPABASE_ANON_KEY की जगह अपनी Project URL और Publishable key डालें।";
+}
+
+function showStatus(id, message) { $(id).textContent = message; }
+async function loadVideos() {
+  if (!supabase) return showStatus("libraryStatus", "Supabase URL और Publishable Key अभी सेट नहीं हैं।");
+  showStatus("libraryStatus", "वीडियो लोड हो रहे हैं…");
+  const subject = $("filterSubject").value;
+  const chapter = $("filterChapter").value.trim();
+  let query = supabase.from("class_resources").select("id,subject,chapter,title,video_url,created_at").order("created_at", {ascending:false});
+  if (subject) query = query.eq("subject", subject);
+  if (chapter) query = query.ilike("chapter", `%${chapter}%`);
+  const {data,error} = await query;
+  if (error) return showStatus("libraryStatus", "वीडियो लोड नहीं हुए: " + error.message);
+  const list = $("videoList");
+  list.replaceChildren();
+  if (!data || data.length === 0) {
+    showStatus("libraryStatus", "अभी कोई वीडियो अपलोड नहीं है।");
+    return;
+  }
+  showStatus("libraryStatus", `${data.length} वीडियो मिले।`);
+  for (const item of data) {
+    const card = document.createElement("article");
+    card.className = "video";
+    const title = document.createElement("h3"); title.textContent = item.title;
+    const meta = document.createElement("p"); meta.className="muted"; meta.textContent = `${item.subject} · ${item.chapter}`;
+    const player = document.createElement("video"); player.controls = true; player.preload = "metadata"; player.src = item.video_url;
+    card.append(title,meta,player); list.append(card);
+  }
+}
+$("loadVideos").addEventListener("click", loadVideos);
+$("filterSubject").addEventListener("change", loadVideos);
+$("filterChapter").addEventListener("change", () => { clearTimeout(window._chapterTimer); window._chapterTimer=setTimeout(loadVideos,350); });
+
+$("loginBtn").addEventListener("click", async () => {
+  if (!supabase) return showStatus("adminStatus","पहले Supabase URL और Publishable Key सेट करें।");
+  const email=$("adminEmail").value.trim(), password=$("adminPassword").value;
+  if (!email || !password) return showStatus("adminStatus","Email और password भरें।");
+  const {data,error}=await supabase.auth.signInWithPassword({email,password});
+  if (error) return showStatus("adminStatus","Login नहीं हुआ: "+error.message);
+  $("loginArea").classList.add("hidden"); $("adminArea").classList.remove("hidden");
+  $("signedIn").textContent="Logged in: "+(data.user.email || "Admin");
+  showStatus("adminStatus","Admin login सफल। अब वीडियो अपलोड कर सकते हैं।");
+});
+$("logoutBtn").addEventListener("click", async () => {
+  if (supabase) await supabase.auth.signOut();
+  $("adminArea").classList.add("hidden"); $("loginArea").classList.remove("hidden");
+  showStatus("adminStatus","Logout हो गया।");
+});
+$("uploadBtn").addEventListener("click", async () => {
+  if (!supabase) return showStatus("adminStatus","पहले Supabase URL और Publishable Key सेट करें।");
+  const {data:{user}} = await supabase.auth.getUser();
+  if (!user) return showStatus("adminStatus","पहले Admin Login करें।");
+  const subject=$("subject").value, chapter=$("chapter").value.trim(), title=$("videoTitle").value.trim(), file=$("videoFile").files[0];
+  if (!chapter || !title || !file) return showStatus("adminStatus","Chapter, Video title और video file तीनों भरें।");
+  if (!["video/mp4","video/webm"].includes(file.type)) return showStatus("adminStatus","कृपया MP4 या WebM वीडियो चुनें।");
+  const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
+  const path=`${Date.now()}-${safeName}`;
+  $("uploadBtn").disabled=true;
+  showStatus("adminStatus","वीडियो अपलोड हो रहा है… कृपया पेज बंद न करें।");
+  const {error:uploadError}=await supabase.storage.from(BUCKET).upload(path,file,{contentType:file.type,upsert:false});
+  if (uploadError) { $("uploadBtn").disabled=false; return showStatus("adminStatus","Storage upload error: "+uploadError.message); }
+  const {data:publicData}=supabase.storage.from(BUCKET).getPublicUrl(path);
+  const {error:dbError}=await supabase.from("class_resources").insert({subject,chapter,title,video_url:publicData.publicUrl});
+  $("uploadBtn").disabled=false;
+  if (dbError) return showStatus("adminStatus","वीडियो Storage में अपलोड हो गया, लेकिन Database में जानकारी सेव नहीं हुई: "+dbError.message+" — Supabase में INSERT policy जाँचें।");
+  $("videoFile").value=""; $("videoTitle").value="";
+  showStatus("adminStatus","वीडियो सफलतापूर्वक अपलोड हो गया। अब विद्यार्थी Video Library में Refresh videos दबाकर देख सकते हैं।");
+  loadVideos();
+});
+</script>
+</body>
+</html>
